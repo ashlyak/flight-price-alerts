@@ -9,3 +9,4 @@ id,route,dates_checked,window_requested,passengers,stops_rule,baseline_inr_total
 8,BLR-SAI (Siem Reap),2027-10-09 to 2027-10-15,Oct 2027,2,non-stop (none exists),101030,75773,1-stop via DMK/SIN,No non-stop BLR-Siem Reap flight exists; baseline is cheapest 1-stop
 9,BLR-BOM (Mumbai),2027-02-13 to 2027-02-19,Feb 2027,2,non-stop,21974,16481,IndiGo,Sample week
 10,BLR-BOM (Mumbai),2027-10-09 to 2027-10-15,Oct 2027,2,non-stop,26720,20040,IndiGo,Sample week
+11,BLR-GOI/GOX (Goa),cheapest of 8 sample weeks (best: 2027-01-01 to 2027-01-07),Jan-Feb 2027,1,non-stop,7030,5273,IndiGo to GOI,Added 14 Dec; either Goa airport; baseline is cheapest across Jan-Feb
