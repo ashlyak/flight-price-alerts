@@ -80,25 +80,30 @@ def candidate_trips(route):
 
 
 def cheapest(route, dep, ret):
-    query = create_query(
-        flights=[
-            FlightQuery(date=dep, from_airport=ORIGIN, to_airport=route["to"]),
-            FlightQuery(date=ret, from_airport=route["to"], to_airport=ORIGIN),
-        ],
-        trip="round-trip",
-        seat="economy",
-        passengers=Passengers(adults=route["adults"]),
-        language="en",
-        currency="INR",
-        max_stops=route["max_stops"],
-    )
-    url = query.url() + "&gl=IN"
-    options = fetch_options(url)
-    print(f"  {route['id']} {dep}: {len(options)} options, cheapest {min(options) if options else None}")
-    if not options:
-        return None
-    price, airlines = min(options)
-    return price, airlines, url
+    """Cheapest round trip for these dates; tries each destination airport."""
+    airports = route["to"] if isinstance(route["to"], list) else [route["to"]]
+    best = None
+    for airport in airports:
+        query = create_query(
+            flights=[
+                FlightQuery(date=dep, from_airport=ORIGIN, to_airport=airport),
+                FlightQuery(date=ret, from_airport=airport, to_airport=ORIGIN),
+            ],
+            trip="round-trip",
+            seat="economy",
+            passengers=Passengers(adults=route["adults"]),
+            language="en",
+            currency="INR",
+            max_stops=route["max_stops"],
+        )
+        url = query.url() + "&gl=IN"
+        options = fetch_options(url)
+        print(f"  {route['id']} {airport} {dep}: {len(options)} options, cheapest {min(options) if options else None}")
+        if options:
+            price, airlines = min(options)
+            if best is None or price < best[0]:
+                best = (price, f"{airlines} to {airport}" if len(airports) > 1 else airlines, url)
+    return best
 
 
 def send_email(subject, body):
