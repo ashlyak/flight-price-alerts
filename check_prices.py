@@ -57,6 +57,8 @@ def fetch_options(url):
             break
         page.wait_for_timeout(1000)
     page.wait_for_timeout(1500)
+    if "unusual traffic" in page.inner_text("body"):
+        raise RuntimeError("Google showed a robot check to this GitHub server; skipped")
     options = [tuple(o) for o in page.evaluate(EXTRACT_JS)]
     if not options and os.environ.get("ONLY_ROUTE"):
         print("    page text:", page.inner_text("body")[:1500].replace("\n", " | "))
