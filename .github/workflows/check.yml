@@ -5,6 +5,11 @@ on:
     # 00:30, 06:30, 12:30, 18:30 UTC = 6 AM, 12 PM, 6 PM, 12 AM IST
     - cron: "30 0,6,12,18 * * *"
   workflow_dispatch:
+    inputs:
+      send_summary:
+        description: "Also email a summary of current fares"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -12,7 +17,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,6 +28,7 @@ jobs:
         env:
           GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          SEND_SUMMARY: ${{ inputs.send_summary }}
       - name: Save alert state
         if: always()
         run: |
