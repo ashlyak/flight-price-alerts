@@ -13,14 +13,26 @@ from datetime import date, timedelta
 from email.mime.text import MIMEText
 from pathlib import Path
 
-from fast_flights import FlightQuery, Passengers, create_query, get_flights
+from fast_flights import FlightQuery, Passengers, create_query
+from fast_flights.parser import parse
+from primp import Client
 
 ORIGIN = "BLR"
 ROOT = Path(__file__).parent
 CONFIG = json.loads((ROOT / "routes.json").read_text())
 STATE_FILE = ROOT / "state.json"
 DATES_PER_MONTH = 4  # departure dates sampled across each month window
-RETRIES = 3
+RETRIES = 2
+TIME_BUDGET_SECONDS = 25 * 60  # stop looking up new dates after this, so runs never hang
+_client = None
+
+
+def fetch_html(query):
+    global _client
+    if _client is None:
+        _client = Client(impersonate="chrome_145", impersonate_os="macos",
+                         referer=True, cookie_store=True, timeout=30)
+    return _client.get("https://www.google.com/travel/flights", params=query.params()).text
 SEND_SUMMARY = os.environ.get("SEND_SUMMARY") == "true"
 
 
@@ -51,7 +63,7 @@ def cheapest(route, dep, ret):
         currency="INR",
         max_stops=route["max_stops"],
     )
-    results = get_flights(query)
+    results = parse(fetch_html(query))
     priced = [f for f in results if f.price and f.price > 0]
     if not priced:
         return None
@@ -73,10 +85,14 @@ def main():
     factor = 1 - CONFIG["drop_percent"] / 100
     alerts, errors, checked, summary = [], [], 0, []
 
+    started = time.monotonic()
     for route in CONFIG["routes"]:
         threshold = route["baseline_inr"] * factor
         best = None
         for dep, ret in candidate_trips(route):
+            if time.monotonic() - started > TIME_BUDGET_SECONDS:
+                errors.append(f"{route['id']} {dep}: skipped, time budget used up")
+                continue
             found, last_err = None, None
             for attempt in range(RETRIES):
                 try:
@@ -86,7 +102,7 @@ def main():
                     break
                 except Exception as e:  # Google sometimes returns an unparseable page
                     last_err = e
-                    time.sleep(8 * (attempt + 1))
+                    time.sleep(5)
             if last_err is not None:
                 errors.append(f"{route['id']} {dep}: {last_err}")
             if found and (best is None or found[0] < best[0]):
