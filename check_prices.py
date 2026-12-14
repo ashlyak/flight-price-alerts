@@ -65,6 +65,7 @@ def cheapest(route, dep, ret):
         max_stops=route["max_stops"],
     )
     options = parse_options(fetch_html(query))
+    print(f"  {route['id']} {dep}: {len(options)} options, cheapest {min(options) if options else None}")
     if not options:
         return None
     price, airlines = min(options)
@@ -114,7 +115,10 @@ def main():
     alerts, errors, checked, summary = [], [], 0, []
 
     started = time.monotonic()
+    only = os.environ.get("ONLY_ROUTE")
     for route in CONFIG["routes"]:
+        if only and route["id"] != only:
+            continue
         threshold = route["baseline_inr"] * factor
         best = None
         for dep, ret in candidate_trips(route):
