@@ -179,7 +179,7 @@ def main():
         print(f"{len(errors)} lookups failed:\n" + "\n".join(errors), file=sys.stderr)
     if checked == 0:
         if _page is not None:
-            print("Last page:", _page.url, _page.title(), _page.inner_text("body")[:500], file=sys.stderr)
+            print("Last page:", _page.url, _page.title(), _page.inner_text("body")[:6000], file=sys.stderr)
         if not os.environ.get("ONLY_ROUTE"):  # no warning emails for debug runs
           send_email(
             "⚠️ Flight price checker could not read any fares",
