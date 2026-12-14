@@ -175,15 +175,18 @@ def main():
             + (f"\n\n{len(errors)} of {checked + len(errors)} lookups could not be read this run." if errors else ""),
         )
         print("Sent summary email")
+    if errors:
+        print(f"{len(errors)} lookups failed:\n" + "\n".join(errors), file=sys.stderr)
     if checked == 0:
-        send_email(
+        if _page is not None:
+            print("Last page:", _page.url, _page.title(), _page.inner_text("body")[:500], file=sys.stderr)
+        if not os.environ.get("ONLY_ROUTE"):  # no warning emails for debug runs
+          send_email(
             "⚠️ Flight price checker could not read any fares",
             "Every Google Flights lookup failed on this run. Google may have changed its page.\n\n"
             + "\n".join(errors[:20]),
         )
         sys.exit(1)
-    if errors:
-        print(f"{len(errors)} lookups failed:\n" + "\n".join(errors), file=sys.stderr)
 
 
 if __name__ == "__main__":
