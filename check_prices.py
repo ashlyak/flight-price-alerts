@@ -14,7 +14,8 @@ from email.mime.text import MIMEText
 from pathlib import Path
 
 from fast_flights import FlightQuery, Passengers, create_query
-from fast_flights.parser import parse
+from fast_flights.exceptions import FlightsNotFound
+from selectolax.lexbor import LexborHTMLParser
 from primp import Client
 
 ORIGIN = "BLR"
@@ -63,12 +64,39 @@ def cheapest(route, dep, ret):
         currency="INR",
         max_stops=route["max_stops"],
     )
-    results = parse(fetch_html(query))
-    priced = [f for f in results if f.price and f.price > 0]
-    if not priced:
+    options = parse_options(fetch_html(query))
+    if not options:
         return None
-    best = min(priced, key=lambda f: f.price)
-    return best.price, ", ".join(best.airlines), query.url()
+    price, airlines = min(options)
+    return price, airlines, query.url()
+
+
+def parse_options(html):
+    """Return (price, airlines) for every itinerary on the results page.
+
+    Google puts "Top flights" in payload[2] and "Other flights" in payload[3];
+    fast-flights' own parser only reads payload[3], so it can miss the cheapest fare.
+    """
+    script = LexborHTMLParser(html).css_first(r"script.ds\:1")
+    if script is None:
+        raise FlightsNotFound("results data not found on page")
+    data = script.text().split("data:", 1)[1].rsplit(",", 1)[0]
+    if data.endswith("errorHasStatus: true"):
+        raise FlightsNotFound("no flights found; received error")
+    payload = json.loads(data)
+    options = []
+    for section in (payload[2], payload[3]):
+        if not section or not section[0]:
+            continue
+        for item in section[0]:
+            try:
+                price = item[1][0][1]
+                airlines = ", ".join(item[0][1] or [])
+            except (IndexError, TypeError):
+                continue
+            if price:
+                options.append((price, airlines))
+    return options
 
 
 def send_email(subject, body):
