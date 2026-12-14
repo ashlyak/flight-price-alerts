@@ -14,9 +14,7 @@ from email.mime.text import MIMEText
 from pathlib import Path
 
 from fast_flights import FlightQuery, Passengers, create_query
-from fast_flights.exceptions import FlightsNotFound
-from selectolax.lexbor import LexborHTMLParser
-from primp import Client
+from playwright.sync_api import sync_playwright
 
 ORIGIN = "BLR"
 ROOT = Path(__file__).parent
@@ -25,15 +23,45 @@ STATE_FILE = ROOT / "state.json"
 DATES_PER_MONTH = 4  # departure dates sampled across each month window
 RETRIES = 2
 TIME_BUDGET_SECONDS = 25 * 60  # stop looking up new dates after this, so runs never hang
-_client = None
+_page = None
+
+# Reads every itinerary row on a rendered Google Flights results page.
+EXTRACT_JS = """
+() => [...document.querySelectorAll('li')].map(li => li.innerText)
+  .filter(t => /round trip/.test(t) && /₹/.test(t))
+  .map(t => {
+    const lines = t.split('\\n').map(l => l.trim()).filter(Boolean);
+    const price = parseInt(t.match(/₹([\\d,]+)/)[1].replace(/,/g, ''), 10);
+    return [price, lines[3] || ''];
+  })
+"""
 
 
-def fetch_html(query):
-    global _client
-    if _client is None:
-        _client = Client(impersonate="chrome_145", impersonate_os="macos",
-                         referer=True, cookie_store=True, timeout=30)
-    return _client.get("https://www.google.com/travel/flights", params=query.params()).text
+def get_page():
+    global _page
+    if _page is None:
+        pw = sync_playwright().start()
+        browser = pw.chromium.launch()
+        _page = browser.new_page(locale="en-IN", viewport={"width": 1280, "height": 2000})
+    return _page
+
+
+def fetch_options(url):
+    """Load the results page in a real browser (results stream in after load)."""
+    page = get_page()
+    page.goto(url, timeout=45000)
+    page.wait_for_selector("li", timeout=30000)
+    # wait until Google stops "Fetching results"
+    for _ in range(20):
+        if "Fetching results" not in page.inner_text("body"):
+            break
+        page.wait_for_timeout(1000)
+    page.wait_for_timeout(1500)
+    options = [tuple(o) for o in page.evaluate(EXTRACT_JS)]
+    named = [o for o in options if o[1]]  # nested list items repeat rows without the airline
+    return named or options
+
+
 SEND_SUMMARY = os.environ.get("SEND_SUMMARY") == "true"
 
 
@@ -64,40 +92,13 @@ def cheapest(route, dep, ret):
         currency="INR",
         max_stops=route["max_stops"],
     )
-    options = parse_options(fetch_html(query))
+    url = query.url() + "&gl=IN"
+    options = fetch_options(url)
     print(f"  {route['id']} {dep}: {len(options)} options, cheapest {min(options) if options else None}")
     if not options:
         return None
     price, airlines = min(options)
-    return price, airlines, query.url()
-
-
-def parse_options(html):
-    """Return (price, airlines) for every itinerary on the results page.
-
-    Google puts "Top flights" in payload[2] and "Other flights" in payload[3];
-    fast-flights' own parser only reads payload[3], so it can miss the cheapest fare.
-    """
-    script = LexborHTMLParser(html).css_first(r"script.ds\:1")
-    if script is None:
-        raise FlightsNotFound("results data not found on page")
-    data = script.text().split("data:", 1)[1].rsplit(",", 1)[0]
-    if data.endswith("errorHasStatus: true"):
-        raise FlightsNotFound("no flights found; received error")
-    payload = json.loads(data)
-    options = []
-    for section in (payload[2], payload[3]):
-        if not section or not section[0]:
-            continue
-        for item in section[0]:
-            try:
-                price = item[1][0][1]
-                airlines = ", ".join(item[0][1] or [])
-            except (IndexError, TypeError):
-                continue
-            if price:
-                options.append((price, airlines))
-    return options
+    return price, airlines, url
 
 
 def send_email(subject, body):
