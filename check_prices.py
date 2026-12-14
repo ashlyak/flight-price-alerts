@@ -58,6 +58,8 @@ def fetch_options(url):
         page.wait_for_timeout(1000)
     page.wait_for_timeout(1500)
     options = [tuple(o) for o in page.evaluate(EXTRACT_JS)]
+    if not options and os.environ.get("ONLY_ROUTE"):
+        print("    page text:", page.inner_text("body")[:1500].replace("\n", " | "))
     named = [o for o in options if o[1]]  # nested list items repeat rows without the airline
     return named or options
 
