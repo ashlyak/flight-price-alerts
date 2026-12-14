@@ -1,0 +1,11 @@
+id,route,dates_checked,window_requested,passengers,stops_rule,baseline_inr_total,alert_below_inr,cheapest_airline,notes
+1,BLR-DEL-BLR,2027-04-15 to 2027-04-25,fixed,2,non-stop,39994,29996,Akasa Air,Fixed dates
+2,BLR-HKT (Phuket),2027-08-14 to 2027-08-20,Aug 2027,1,non-stop,36475,27356,IndiGo,Sample week; Google says prices currently high
+3,BLR-BKK (Bangkok),2027-08-14 to 2027-08-20,Aug 2027,1,non-stop,28562,21422,IndiGo,Sample week
+4,BLR-BER (Berlin),2027-10-09 to 2027-10-16,Oct 2027,1,max 1 stop,79692,59769,SWISS via ZRH,Sample week; 2-stop options from 77208 excluded
+5,BLR-SGN (Ho Chi Minh City),2027-08-14 to 2027-08-20,Aug 2027,1,max 1 stop,40184,30138,Air India via DEL,Sample week; 2-stop options from 35640 excluded
+6,BLR-CCU (Kolkata),2027-01-23 to 2027-01-29,Jan-Feb 2027,1,non-stop,16677,12508,IndiGo,Sample week
+7,BLR-BKK (Bangkok),2027-10-09 to 2027-10-15,Oct 2027,2,non-stop,69674,52256,THAI,Sample week
+8,BLR-SAI (Siem Reap),2027-10-09 to 2027-10-15,Oct 2027,2,non-stop (none exists),101030,75773,1-stop via DMK/SIN,No non-stop BLR-Siem Reap flight exists; baseline is cheapest 1-stop
+9,BLR-BOM (Mumbai),2027-02-13 to 2027-02-19,Feb 2027,2,non-stop,21974,16481,IndiGo,Sample week
+10,BLR-BOM (Mumbai),2027-10-09 to 2027-10-15,Oct 2027,2,non-stop,26720,20040,IndiGo,Sample week

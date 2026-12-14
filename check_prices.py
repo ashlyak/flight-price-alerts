@@ -1,0 +1,123 @@
+"""Check Google Flights fares for each route and email when a fare drops
+the configured percentage below its baseline.
+
+Env vars: GMAIL_ADDRESS, GMAIL_APP_PASSWORD (Gmail app password).
+State (lowest fare already alerted per route) is kept in state.json.
+"""
+import json
+import os
+import smtplib
+import sys
+import time
+from datetime import date, timedelta
+from email.mime.text import MIMEText
+from pathlib import Path
+
+from fast_flights import FlightQuery, Passengers, create_query, get_flights
+
+ORIGIN = "BLR"
+ROOT = Path(__file__).parent
+CONFIG = json.loads((ROOT / "routes.json").read_text())
+STATE_FILE = ROOT / "state.json"
+DATES_PER_MONTH = 4  # departure dates sampled across each month window
+
+
+def candidate_trips(route):
+    if "trips" in route:
+        return [tuple(t) for t in route["trips"]]
+    nights = route.get("nights", CONFIG["default_nights"])
+    start, end = (date.fromisoformat(d) for d in route["month_window"])
+    last_dep = end - timedelta(days=nights)
+    today = date.today()
+    span = (last_dep - start).days
+    months = max(1, round(span / 30))
+    n = DATES_PER_MONTH * months
+    deps = sorted({start + timedelta(days=round(i * span / max(1, n - 1))) for i in range(n)})
+    return [(d.isoformat(), (d + timedelta(days=nights)).isoformat()) for d in deps if d > today]
+
+
+def cheapest(route, dep, ret):
+    query = create_query(
+        flights=[
+            FlightQuery(date=dep, from_airport=ORIGIN, to_airport=route["to"]),
+            FlightQuery(date=ret, from_airport=route["to"], to_airport=ORIGIN),
+        ],
+        trip="round-trip",
+        seat="economy",
+        passengers=Passengers(adults=route["adults"]),
+        language="en",
+        currency="INR",
+        max_stops=route["max_stops"],
+    )
+    results = get_flights(query)
+    priced = [f for f in results if f.price and f.price > 0]
+    if not priced:
+        return None
+    best = min(priced, key=lambda f: f.price)
+    return best.price, ", ".join(best.airlines), query.url()
+
+
+def send_email(subject, body):
+    addr = os.environ["GMAIL_ADDRESS"]
+    msg = MIMEText(body, "plain", "utf-8")
+    msg["Subject"], msg["From"], msg["To"] = subject, addr, addr
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as s:
+        s.login(addr, os.environ["GMAIL_APP_PASSWORD"])
+        s.send_message(msg)
+
+
+def main():
+    state = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {}
+    factor = 1 - CONFIG["drop_percent"] / 100
+    alerts, errors, checked = [], [], 0
+
+    for route in CONFIG["routes"]:
+        threshold = route["baseline_inr"] * factor
+        best = None
+        for dep, ret in candidate_trips(route):
+            try:
+                found = cheapest(route, dep, ret)
+                checked += 1
+            except Exception as e:  # scraper can fail on a single query
+                errors.append(f"{route['id']} {dep}: {e}")
+                found = None
+            if found and (best is None or found[0] < best[0]):
+                best = (*found, dep, ret)
+            time.sleep(3)
+        if best is None:
+            continue
+        price, airlines, url, dep, ret = best
+        print(f"{route['name']}: ₹{price:,} ({dep} → {ret}, {airlines}); alert below ₹{threshold:,.0f}")
+        last_alerted = state.get(route["id"])
+        if price <= threshold and (last_alerted is None or price < last_alerted):
+            alerts.append(
+                f"{route['name']}, {route['adults']} passenger(s)\n"
+                f"  Now ₹{price:,} round trip ({dep} → {ret}, {airlines})\n"
+                f"  Baseline ₹{route['baseline_inr']:,}, which is {100 * (1 - price / route['baseline_inr']):.0f}% lower\n"
+                f"  {url}\n"
+            )
+            state[route["id"]] = price
+        elif price > threshold and route["id"] in state:
+            del state[route["id"]]  # fare went back up: allow a fresh alert next time
+
+    STATE_FILE.write_text(json.dumps(state, indent=2) + "\n")
+
+    if alerts:
+        send_email(
+            f"✈️ Flight price drop: {len(alerts)} route(s) 25%+ cheaper",
+            "These fares are now at least 25% below your baseline:\n\n" + "\n".join(alerts),
+        )
+        print(f"Sent alert for {len(alerts)} route(s)")
+    if checked == 0:
+        send_email(
+            "⚠️ Flight price checker could not read any fares",
+            "Every Google Flights lookup failed on this run. Google may have changed its page.\n\n"
+            + "\n".join(errors[:20]),
+        )
+        sys.exit(1)
+    if errors:
+        print(f"{len(errors)} lookups failed:\n" + "\n".join(errors), file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

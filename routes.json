@@ -1,0 +1,26 @@
+{
+  "drop_percent": 25,
+  "default_nights": 6,
+  "routes": [
+    {"id": "del-apr", "name": "Delhi (15-25 Apr 2027)", "to": "DEL", "adults": 2, "max_stops": 0,
+     "trips": [["2027-04-15", "2027-04-25"]], "baseline_inr": 39994},
+    {"id": "hkt-aug", "name": "Phuket (Aug 2027)", "to": "HKT", "adults": 1, "max_stops": 0,
+     "month_window": ["2027-08-01", "2027-08-31"], "baseline_inr": 36475},
+    {"id": "bkk-aug", "name": "Bangkok (Aug 2027)", "to": "BKK", "adults": 1, "max_stops": 0,
+     "month_window": ["2027-08-01", "2027-08-31"], "baseline_inr": 28562},
+    {"id": "ber-oct", "name": "Berlin (Oct 2027)", "to": "BER", "adults": 1, "max_stops": 1,
+     "month_window": ["2027-10-01", "2027-10-31"], "nights": 7, "baseline_inr": 79692},
+    {"id": "sgn-aug", "name": "Ho Chi Minh City (Aug 2027)", "to": "SGN", "adults": 1, "max_stops": 1,
+     "month_window": ["2027-08-01", "2027-08-31"], "baseline_inr": 40184},
+    {"id": "ccu-janfeb", "name": "Kolkata (Jan-Feb 2027)", "to": "CCU", "adults": 1, "max_stops": 0,
+     "month_window": ["2027-01-01", "2027-02-28"], "baseline_inr": 16677},
+    {"id": "bkk-oct", "name": "Bangkok (Oct 2027)", "to": "BKK", "adults": 2, "max_stops": 0,
+     "month_window": ["2027-10-01", "2027-10-31"], "baseline_inr": 69674},
+    {"id": "sai-oct", "name": "Siem Reap (Oct 2027) - no non-stop exists, 1 stop allowed", "to": "SAI", "adults": 2, "max_stops": 1,
+     "month_window": ["2027-10-01", "2027-10-31"], "baseline_inr": 101030},
+    {"id": "bom-feb", "name": "Mumbai (Feb 2027)", "to": "BOM", "adults": 2, "max_stops": 0,
+     "month_window": ["2027-02-01", "2027-02-28"], "baseline_inr": 21974},
+    {"id": "bom-oct", "name": "Mumbai (Oct 2027)", "to": "BOM", "adults": 2, "max_stops": 0,
+     "month_window": ["2027-10-01", "2027-10-31"], "baseline_inr": 26720}
+  ]
+}
