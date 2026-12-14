@@ -50,7 +50,7 @@ def fetch_options(url):
     """Load the results page in a real browser (results stream in after load)."""
     page = get_page()
     page.goto(url, timeout=45000)
-    page.wait_for_selector("li", timeout=30000)
+    page.wait_for_function("document.body.innerText.includes('round trip')", timeout=30000)
     # wait until Google stops "Fetching results"
     for _ in range(20):
         if "Fetching results" not in page.inner_text("body"):
