@@ -50,10 +50,10 @@ def fetch_options(url):
     """Load the results page in a real browser (results stream in after load)."""
     page = get_page()
     page.goto(url, timeout=45000)
-    page.wait_for_function("document.body.innerText.includes('round trip')", timeout=30000)
-    # wait until Google stops "Fetching results"
-    for _ in range(20):
-        if "Fetching results" not in page.inner_text("body"):
+    # wait (up to ~40s) until itineraries show and Google stops "Fetching results"
+    for _ in range(40):
+        text = page.inner_text("body")
+        if "round trip" in text and "Fetching results" not in text:
             break
         page.wait_for_timeout(1000)
     page.wait_for_timeout(1500)
