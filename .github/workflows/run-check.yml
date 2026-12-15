@@ -1,0 +1,55 @@
+# One attempt at checking fares. Called up to 3 times by check.yml: each call is a
+# new job on a fresh GitHub runner, which usually means a different IP address,
+# so a runner that Google has flagged doesn't sink the whole check.
+name: Run one price check
+
+on:
+  workflow_call:
+    inputs:
+      send_summary:
+        type: boolean
+        default: false
+      only_route:
+        type: string
+        default: ""
+    outputs:
+      blocked:
+        description: "true if Google showed this runner a robot check"
+        value: ${{ jobs.check.outputs.blocked }}
+    secrets:
+      GMAIL_ADDRESS:
+        required: true
+      GMAIL_APP_PASSWORD:
+        required: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      blocked: ${{ steps.run.outputs.blocked }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}  # latest state.json, including a previous attempt's commit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt && playwright install --with-deps chromium
+      - id: run
+        run: python check_prices.py
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          SEND_SUMMARY: ${{ inputs.send_summary }}
+          ONLY_ROUTE: ${{ inputs.only_route }}
+      - name: Save alert state
+        if: always()
+        run: |
+          git config user.name "flight-checker"
+          git config user.email "actions@users.noreply.github.com"
+          git add state.json || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Update alert state"
+          git pull --rebase -X theirs || true
+          git push
